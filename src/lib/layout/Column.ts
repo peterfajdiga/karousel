@@ -117,6 +117,17 @@ class Column {
         this.setWidth(this.width + widthDelta, setPreferred);
     }
 
+    public onWindowWidthChanged(windowWidth: number, setPreferred: boolean) {
+        this.setWidth(windowWidth + this.getStackedWidthOffset(), setPreferred);
+    }
+
+    private getStackedWidthOffset() {
+        if (!this.stacked) {
+            return 0;
+        }
+        return (this.windows.length() - 1) * this.grid.config.stackOffsetX;
+    }
+
     public updateWidth() {
         let minErr = Infinity;
         let closestPreferredWidth = this.width;
@@ -235,7 +246,7 @@ class Column {
 
     public arrangeStacked(x: number) {
         const nWindows = this.windows.length();
-        const windowWidth = this.width - (nWindows - 1) * this.grid.config.stackOffsetX;
+        const windowWidth = this.width - this.getStackedWidthOffset();
         const windowHeight = this.grid.desktop.tilingArea.height - (nWindows - 1) * this.grid.config.stackOffsetY;
 
         let windowX = x;

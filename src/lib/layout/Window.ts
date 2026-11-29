@@ -127,7 +127,7 @@ class Window {
 
     public onFrameGeometryChanged() {
         const newGeometry = this.client.kwinClient.frameGeometry;
-        this.column.setWidth(newGeometry.width.round(), true);
+        this.column.onWindowWidthChanged(newGeometry.width.round(), true);
         this.column.grid.desktop.onLayoutChanged();
     }
 

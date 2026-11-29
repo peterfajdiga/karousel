@@ -2,6 +2,7 @@ class MockKwinClient {
     public readonly __brand = "KwinClient";
 
     private static readonly borderThickness = 10;
+    private static readonly minVisibleWidth = 100; // see Kwin's `Window::minVisibleArea`
 
     public caption = "App";
     public minSize: Readonly<QmlSize> = new MockQmlSize(randomJitter(), randomJitter());
@@ -45,6 +46,7 @@ class MockKwinClient {
 
     private windowedFrameGeometry: MockQmlRect;
     private windowed = true;
+    private configurePending = false;
     private hasBorder = true;
 
     constructor(
@@ -180,6 +182,10 @@ class MockKwinClient {
 
     public set frameGeometry(frameGeometry: MockQmlRect) {
         const oldFrameGeometry = this._frameGeometry;
+        if (frameGeometry.width !== oldFrameGeometry.width || frameGeometry.height !== oldFrameGeometry.height) {
+            // on Wayland, a size change makes Kwin send a configure event to the client
+            this.configurePending = true;
+        }
         this._frameGeometry = new MockQmlRect(
             frameGeometry.x,
             frameGeometry.y,
@@ -193,6 +199,39 @@ class MockKwinClient {
         if (!rectEquals(frameGeometry, oldFrameGeometry)) {
             this.frameGeometryChanged.fire(oldFrameGeometry);
         }
+    }
+
+    public onActivationChanged() {
+        // on Wayland, a change of the activation state makes Kwin send a configure event to the client
+        this.configurePending = true;
+    }
+
+    // Simulates the client committing a buffer in response to a configure event.
+    // Returns whether there was a pending configure event.
+    public commit() {
+        if (!this.configurePending) {
+            return false;
+        }
+        this.configurePending = false;
+        if (this.windowed && !this._fullScreen) {
+            const confinedFrameGeometry = MockKwinClient.confine(this._frameGeometry);
+            if (!rectEquals(confinedFrameGeometry, this._frameGeometry)) {
+                this.frameGeometry = confinedFrameGeometry;
+            }
+        }
+        return true;
+    }
+
+    // When the client commits a buffer in response to a configure event, Kwin confines the window so that part of it remains visible.
+    // This simulates Kwin's `Window::confineInteractiveMove` (horizontal axis only).
+    private static confine(frameGeometry: MockQmlRect) {
+        const minVisibleWidth = Math.min(MockKwinClient.minVisibleWidth, frameGeometry.width);
+        return new MockQmlRect(
+            clamp(frameGeometry.x, screen.x - frameGeometry.width + minVisibleWidth, rectRight(screen) - minVisibleWidth),
+            frameGeometry.y,
+            frameGeometry.width,
+            frameGeometry.height,
+        );
     }
 
     public get minimized() {

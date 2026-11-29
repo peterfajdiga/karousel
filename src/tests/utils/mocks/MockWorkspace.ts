@@ -147,7 +147,29 @@ class MockWorkspace {
             // nothing to do, but let's still sometimes re-activate the same window
             return;
         }
+        const oldActiveWindow = this._activeWindow;
         this._activeWindow = activeWindow;
         this.windowActivated.fire(activeWindow);
+        if (activeWindow !== oldActiveWindow) {
+            (oldActiveWindow as MockKwinClient|null)?.onActivationChanged();
+            (activeWindow as MockKwinClient|null)?.onActivationChanged();
+            this.commitClients();
+        }
+    }
+
+    private commitClients() {
+        const maxIterations = 1000;
+        for (let i = 0; i < maxIterations; i++) {
+            let committed = false;
+            for (const client of this.windows) {
+                if (client.commit()) {
+                    committed = true;
+                }
+            }
+            if (!committed) {
+                return;
+            }
+        }
+        Assert.assert(false, { message: "Clients keep getting reconfigured" });
     }
 }
