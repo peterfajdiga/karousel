@@ -18,9 +18,13 @@ function initWorkspaceSignalHandlers(world: World, focusPasser: FocusPassing.Pas
         }
     }
 
+    // Don't inline these. Every `Workspace.<signal>` lookup returns a new object in QML,
+    // but `SignalGrouping.Group` compares signals by identity.
+    const windowRemoved = Workspace.windowRemoved;
+    const windowActivated = Workspace.windowActivated;
     const removedActivatedSignalGroup = new SignalGrouping.Group([
         new SignalGrouping.Handler(
-            [Workspace.windowRemoved, Workspace.windowActivated] as const,
+            [windowRemoved, windowActivated] as const,
             (windowRemovedArgs, windowActivatedArgs) => {
                 const removedClient = windowRemovedArgs[0];
                 const activatedClient = windowActivatedArgs[0];
@@ -34,7 +38,7 @@ function initWorkspaceSignalHandlers(world: World, focusPasser: FocusPassing.Pas
             },
         ),
         new SignalGrouping.Handler(
-            [Workspace.windowRemoved],
+            [windowRemoved],
             (windowRemovedArgs) => {
                 const kwinClient = windowRemovedArgs[0];
                 world.do((clientManager, desktopManager) => {
@@ -43,10 +47,10 @@ function initWorkspaceSignalHandlers(world: World, focusPasser: FocusPassing.Pas
             },
         ),
         new SignalGrouping.Handler(
-            [Workspace.windowActivated],
+            [windowActivated],
             (windowActivatedArgs) => onWindowActivated(windowActivatedArgs[0]),
         ),
-    ]);
+    ], windowRemoved);
     world.registerDoListener(() => removedActivatedSignalGroup.interrupt());
     removedActivatedSignalGroup.connect(manager);
 

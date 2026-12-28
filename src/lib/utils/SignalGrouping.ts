@@ -5,6 +5,7 @@ namespace SignalGrouping {
 
         constructor(
             private handlers: Handler<any>[], // in order of decreasing priority
+            private finalSignal: QSignal<[any]>, // completes the group, handled without delay
         ) {}
 
         public connect(manager: SignalManager) {
@@ -16,7 +17,11 @@ namespace SignalGrouping {
                         this.fire();
                     }
                     this.argsBySignal.set(signal, args);
-                    this.delayer.run();
+                    if (signal === this.finalSignal) {
+                        this.fire();
+                    } else {
+                        this.delayer.run();
+                    }
                 });
             }
         }
